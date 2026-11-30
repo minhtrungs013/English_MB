@@ -58,8 +58,8 @@ function localQuestion(mode: Mode, w: Word, ws: Word[]): Q | null {
     return k < 0 ? null : { id: w.id, before: w.ex.slice(0, k), after: w.ex.slice(k + w.word.length), answer: w.word };
   }
   if (mode === 'wordform') {
-    // A random usable member of its family.
-    const wf = pickWordform(w.family);
+    // A random usable member of its family that's in my vocabulary (not a form I never learned).
+    const wf = pickWordform(w.family, new Set(ws.map((x) => x.word.trim().toLowerCase())));
     return wf ? { id: w.id, answer: wf.answer, wf } : null;
   }
   if (mode === 'trans') return w.vi ? { id: w.id, answer: w.word } : null;

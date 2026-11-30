@@ -402,7 +402,7 @@ export const ASK: Record<HomeworkType, string> = {
   wordFillChoice: 'Choose the missing word'
 };
 /** Answered by typing (the others have choices). */
-export const isTyped = (q: { type: HomeworkType; choices: string[] }) => q.type === 'type' || q.type === 'blank' || q.type === 'tense' || q.type === 'dictation' || q.type === 'wordform' || q.type === 'wordFill' || !q.choices.length;
+export const isTyped = (q: { type: HomeworkType; choices: string[] }) => q.type === 'type' || q.type === 'blank' || q.type === 'tense' || q.type === 'dictation' || (q.type === 'wordform' && !q.choices.length) || q.type === 'wordFill' || !q.choices.length;
 /** The prompt is a whole sentence (shown smaller than a single word). */
 export const isSentence = (q: { type: HomeworkType }) =>
   q.type === 'blank' || q.type === 'tense' || q.type === 'tenseChoice' || q.type === 'wordform' || q.type === 'wordFill' || q.type === 'wordFillChoice';

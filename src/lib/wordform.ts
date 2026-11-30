@@ -74,9 +74,12 @@ export function hasWordform(family: FamilyMember[] | undefined): boolean {
   return wordformQuestions(family).length > 0;
 }
 
-/** One random usable question from a family, or null. */
-export function pickWordform(family: FamilyMember[] | undefined, rnd: () => number = Math.random): WordformQuestion | null {
-  const qs = wordformQuestions(family);
+/**
+ * One random usable question from a family, or null. With `known` (my words, lower case), only forms I've saved are
+ * asked: typing a form I never learned (the verb of a noun I'm learning) isn't fair.
+ */
+export function pickWordform(family: FamilyMember[] | undefined, known?: Set<string>, rnd: () => number = Math.random): WordformQuestion | null {
+  const qs = wordformQuestions(family).filter((q) => !known || known.has(q.answer.trim().toLowerCase()));
   return qs.length ? qs[Math.floor(rnd() * qs.length)] : null;
 }
 

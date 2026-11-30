@@ -187,6 +187,7 @@ export default function HomeworkScreen() {
                   ))}
                   {f?.corrected && f.corrected !== r.yourAnswer.trim() ? <T size={13.5}><T size={13.5} tone="muted">Corrected: </T><T size={13.5} weight="bold">{f.corrected}</T></T> : null}
                   <T size={13.5}><T size={13.5} tone="muted">Example: </T>{f?.better || r.answer}</T>
+                  <ReportQuestion courseId={id} day={day} index={k} reported={r.reported} />
                 </View>
               );
             }
@@ -212,6 +213,7 @@ export default function HomeworkScreen() {
                     <T size={13.5} weight="semibold" style={{ flex: 1, color: t.success, paddingVertical: 8 }}>Sentence: {r.answer}</T>
                     <IconButton name="volume" label={'Play again: ' + r.answer} color={t.success} onPress={() => speak(r.answer)} />
                   </View>
+                  <ReportQuestion courseId={id} day={day} index={k} reported={r.reported} />
                 </View>
               );
             }
@@ -239,6 +241,7 @@ export default function HomeworkScreen() {
                 {/* Outside the summary above, so screen readers can reach it. */}
                 <LearnTenseLink tense={r.tense} />
                 <SentenceGrammar g={r.grammar} />
+                <ReportQuestion courseId={id} day={day} index={k} reported={r.reported} />
               </View>
             );
           })}
@@ -278,7 +281,7 @@ export default function HomeworkScreen() {
               <T size={13} weight="extrabold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8, flex: 1 }}>Question {i + 1} of {n}</T>
               {q.review ? <Badge label="Review" bg={t.infoSoft} fg={t.info} /> : null}
             </View>
-            <T size={14} weight="bold" tone="muted">{ASK[q.type] ?? ''}{q.type === 'wordform' && q.hint ? ' (' + q.hint + ')' : ''}</T>
+            <T size={14} weight="bold" tone="muted">{q.type === 'wordform' && q.choices.length ? 'Choose the right form of the word' : ASK[q.type] ?? ''}{q.type === 'wordform' && q.hint && !q.choices.length ? ' (' + q.hint + ')' : ''}</T>
             {dictation ? (
               <View style={{ gap: 10 }}>
                 <PlayButtons big what="the sentence" onPlay={(f) => playDictation(i, f)} />
@@ -398,3 +401,30 @@ export default function HomeworkScreen() {
     </View>
   );
 }
+
+/**
+ * "Report" under an answered question: the learner thinks it's wrong (e.g. their answer was right). The admins see it;
+ * when they fix the question, handed-in answers are marked again.
+ */
+function ReportQuestion({ courseId, day, index, reported }: { courseId: string; day: number; index: number; reported?: boolean }) {
+  const t = useTheme();
+  const [done, setDone] = useState(!!reported);
+  const send = (reason: 'wrong-answer' | 'unclear' | 'other') => {
+    api.reportHomeworkQuestion(courseId, day, index, reason)
+      .then(() => { setDone(true); Alert.alert('Thanks', 'The admins will check this question.'); })
+      .catch((e) => Alert.alert('Couldn’t send the report', errMsg(e)));
+  };
+  const ask = () => Alert.alert('Report this question', 'What’s the problem?', [
+    { text: 'The answer is wrong', onPress: () => send('wrong-answer') },
+    { text: 'The question is unclear', onPress: () => send('unclear') },
+    { text: 'Cancel', style: 'cancel' }
+  ]);
+  return (
+    <Pressable onPress={ask} accessibilityRole="button" accessibilityLabel={(done ? 'Reported. Report again: question ' : 'Report a problem with question ') + (index + 1)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 32 }}>
+      <Icon name="alert" size={14} color={done ? t.warning : t.muted} />
+      <T size={12.5} weight="semibold" style={{ color: done ? t.warning : t.muted }}>{done ? 'Reported' : 'Report'}</T>
+    </Pressable>
+  );
+}
+

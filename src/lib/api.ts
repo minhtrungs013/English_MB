@@ -236,6 +236,8 @@ export interface HomeworkReviewItem extends HomeworkQuestion {
   /** "Write a sentence" questions: the AI's grade. */
   ai?: SentenceFeedback | null;
   yourAnswer: string; answer: string; correct: boolean;
+  /** I reported this question. */
+  reported?: boolean;
   /** Tense questions only. */
   tense?: string; tenseLabel?: string; explain?: string;
   /** The sentence's grammar (answer in place), or null for questions without a sentence. */
@@ -661,6 +663,9 @@ export const api = {
     req<SaveWordsResult>('POST', '/courses/' + id + '/days/' + day + '/words/save', { words }),
   /** Opening the homework starts its timer (time breaks ties), so only call this when the learner starts. */
   getHomework: (id: string, day: number) => req<Homework>('GET', '/courses/' + id + '/days/' + day + '/homework'),
+  /** Report a homework question (by its number, 0-based) the learner thinks is wrong; the admins see it. */
+  reportHomeworkQuestion: (courseId: string, day: number, index: number, reason: 'wrong-answer' | 'unclear' | 'other', note = '') =>
+    req<{ id: string; status: string }>('POST', '/question-reports', { courseId, day, source: 'homework', index, reason, note }),
   /** One answer per question, in order ('' when left blank). Can be handed in once. */
   submitHomework: (id: string, day: number, answers: string[]) =>
     req<HomeworkResult>('POST', '/courses/' + id + '/days/' + day + '/homework', { answers }),
