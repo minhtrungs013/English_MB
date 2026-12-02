@@ -236,6 +236,8 @@ export default function HomeworkScreen() {
                       <T size={13.5} weight="semibold" style={{ color: t.success }}>Correct: {r.answer}</T>
                     </View>
                   ) : null}
+                  {/* A multiple-choice word form: the forms it was chosen from (not a word that had to be typed). */}
+                  {r.type === 'wordform' && r.choices.length ? <T size={12.5} tone="muted">Choices: {r.choices.join(' · ')}</T> : null}
                   <TenseNote label={r.tenseLabel} explain={r.explain} />
                 </View>
                 {/* Outside the summary above, so screen readers can reach it. */}
