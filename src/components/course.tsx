@@ -243,13 +243,15 @@ export function CourseCard({ c }: { c: CourseSummary }) {
   const label = courseProgressLabel(c);
   const start = courseStartLabel(c);
   const upcoming = !!c.startDate && start.startsWith('Starts');
+  // Every day learned: the card says so, in green, with my average homework score.
+  const done = !!e?.completed;
   return (
     <Pressable onPress={() => router.push({ pathname: '/course/[id]', params: { id: c.id } })} accessibilityRole="button"
-      accessibilityLabel={c.title + ', by ' + owner + ', ' + c.readyDays + ' of ' + c.totalDays + ' days ready' + (start ? ', ' + start : '') + (label && label !== start ? ', ' + label : '')}
-      style={({ pressed }) => ({ backgroundColor: pressed ? t.surface2 : t.surface, borderColor: t.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 })}>
+      accessibilityLabel={c.title + (done ? ', completed' : '') + ', by ' + owner + ', ' + c.readyDays + ' of ' + c.totalDays + ' days ready' + (start ? ', ' + start : '') + (label && label !== start ? ', ' + label : '')}
+      style={({ pressed }) => ({ backgroundColor: pressed ? t.surface2 : done ? t.successSoft : t.surface, borderColor: done ? t.success : t.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: t.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="cap" size={22} color={t.primaryInk} />
+        <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: done ? t.surface : t.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={done ? 'trophy' : 'cap'} size={22} color={done ? t.success : t.primaryInk} />
         </View>
         <View style={{ flex: 1 }}>
           <T size={16.5} weight="extrabold" numberOfLines={2}>{c.title}</T>
@@ -258,6 +260,7 @@ export function CourseCard({ c }: { c: CourseSummary }) {
         <Icon name="right" size={16} color={t.faint} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        {done ? <Badge label="Completed" bg={t.success} fg="#fff" /> : null}
         <Badge label={c.readyDays + '/' + c.totalDays + ' days ready'} bg={t.surface2} fg={t.muted} />
         <Badge label={c.members + (c.members === 1 ? ' member' : ' members')} bg={t.surface2} fg={t.muted} />
         <Badge label={c.wordsPerDay + ' words/day'} bg={t.surface2} fg={t.muted} />
@@ -266,8 +269,8 @@ export function CourseCard({ c }: { c: CourseSummary }) {
       </View>
       {e ? (
         <View style={{ gap: 6 }}>
-          <Progress pct={(e.learned.length / c.totalDays) * 100} />
-          <T size={13} weight="semibold" tone="muted">{label}</T>
+          <Progress pct={done ? 100 : (e.learned.length / c.totalDays) * 100} color={done ? t.success : undefined} />
+          <T size={13} weight="semibold" tone="muted">{done ? 'Course completed · ' + e.learned.length + '/' + c.totalDays + ' days learned' + (e.avgScore != null ? ' · avg homework ' + e.avgScore : '') : label}</T>
         </View>
       ) : null}
     </Pressable>

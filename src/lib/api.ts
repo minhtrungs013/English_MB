@@ -121,7 +121,13 @@ export interface CourseWord {
  * warmedUp: days whose warm-up (review of earlier days) was finished or skipped.
  * listened: days whose listening dialogue was finished or skipped.
  */
-export type CourseEnrollment = { startDay: string; currentDay: number; learned: number[]; warmedUp: number[]; listened?: number[] } | null;
+export type CourseEnrollment = {
+  startDay: string; currentDay: number; learned: number[]; warmedUp: number[]; listened?: number[];
+  /** Every day learned. */
+  completed?: boolean;
+  /** My handed-in homework: how many days, and the average score (null before the first). */
+  homework?: number; avgScore?: number | null;
+} | null;
 export type CourseVisibility = 'private' | 'public';
 export interface CourseSummary {
   id: string; title: string; description: string; ownerId: string; ownerName: string; isOwner: boolean;

@@ -397,7 +397,17 @@ export default function CourseScreen() {
         <Badge label={c.visibility === 'public' ? 'Public' : 'Private'} bg={c.visibility === 'public' ? t.successSoft : t.warningSoft} fg={c.visibility === 'public' ? t.success : t.warning} />
         {startLabel ? <Badge label={startLabel} bg={upcoming ? t.infoSoft : t.surface2} fg={upcoming ? t.info : t.muted} /> : null}
       </View>
-      {e ? (
+      {e?.completed ? (
+        <View accessible accessibilityRole="summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4, padding: 12, borderRadius: 14, backgroundColor: t.successSoft, borderWidth: 1, borderColor: t.success }}>
+          <Icon name="trophy" size={24} color={t.success} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T weight="extrabold">Course completed 🎉</T>
+            <T size={13} tone="muted">
+              All {c.totalDays} days learned{e.homework ? ' · ' + e.homework + '/' + c.totalDays + ' homework handed in' : ''}{e.avgScore != null ? ' · average score ' + e.avgScore : ''}. Open any day to review it.
+            </T>
+          </View>
+        </View>
+      ) : e ? (
         <View style={{ gap: 6, marginTop: 4 }}>
           <Progress pct={c.totalDays ? (e.learned.length / c.totalDays) * 100 : 0} />
           <T size={13.5} weight="semibold" tone="muted">
