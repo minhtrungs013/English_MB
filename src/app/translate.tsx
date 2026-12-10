@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, BackBar, Button, Card, Chip, EmptyState, Icon, IconButton, IconTile, Input, T } from '../components/ui';
 import { api, type TranslateCard, type TranslateLevel, type TranslateResult, type TranslateTopic } from '../lib/api';
 import { speak } from '../lib/speech';
 import { errMsg, useStore, useTheme } from '../state/store';
 import { MicButton } from '../components/mic';
+import { AiChecking } from '../components/ai-checking';
 import { capFirst } from '../lib/practice';
 import { TRANSLATE_TOPIC_GROUPS } from '../lib/translate';
 
@@ -265,7 +266,7 @@ export default function Translate() {
                 <T size={14} weight="semibold" tone="danger" style={{ flex: 1 }}>{err}</T>
               </View>
             ) : null}
-            {checking ? <Checking /> : (
+            {checking ? <AiChecking title="AI is checking your translation" /> : (
               <>
                 <Button title="Check" icon="check" onPress={check} disabled={busy || !text.trim()} block />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -334,48 +335,6 @@ export default function Translate() {
         {body}
       </ScrollView>
     </KeyboardAvoidingView>
-  );
-}
-
-/** "AI is checking…": a spinning, pulsing sparkle, running dots and a moving bar (still when Reduce Motion is on). */
-function Checking() {
-  const t = useTheme();
-  const spin = useRef(new Animated.Value(0)).current;
-  const bar = useRef(new Animated.Value(0)).current;
-  const [dots, setDots] = useState(1);
-  const [still, setStill] = useState(false);
-  useEffect(() => {
-    let on = true;
-    const loops: Animated.CompositeAnimation[] = [];
-    let timer: ReturnType<typeof setInterval> | undefined;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (!on) return;
-      if (reduce) { setStill(true); return; }
-      loops.push(Animated.loop(Animated.timing(spin, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true })));
-      loops.push(Animated.loop(Animated.timing(bar, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.ease), useNativeDriver: true })));
-      loops.forEach((l) => l.start());
-      timer = setInterval(() => setDots((d) => (d % 3) + 1), 400);
-    }).catch(() => setStill(true));
-    return () => { on = false; loops.forEach((l) => l.stop()); if (timer) clearInterval(timer); };
-  }, [spin, bar]);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const scale = spin.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 1.12, 1, 1.12, 1] });
-  const [w, setW] = useState(0);
-  const x = bar.interpolate({ inputRange: [0, 1], outputRange: [-0.4 * w, w] });
-  return (
-    <View accessibilityRole="progressbar" accessibilityLabel="AI is checking your translation" accessibilityLiveRegion="polite"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.bar, backgroundColor: t.primarySoft }}>
-      <Animated.View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', transform: [{ scale: still ? 1 : scale }] }}>
-        <Animated.View style={{ transform: [{ rotate: still ? '0deg' : rotate }] }}><Icon name="sparkle" size={22} color="#fff" /></Animated.View>
-      </Animated.View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <T size={15} weight="extrabold" style={{ color: t.primaryInk }}>AI is checking your translation{still ? '…' : '.'.repeat(dots)}</T>
-        <T size={12.5} tone="muted">Meaning, grammar and how natural it sounds</T>
-        <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 4, marginTop: 6, borderRadius: 99, backgroundColor: t.bar, overflow: 'hidden' }}>
-          <Animated.View style={{ width: '40%', height: 4, borderRadius: 99, backgroundColor: t.primary, opacity: still ? 0.5 : 1, transform: [{ translateX: still ? 0 : x }] }} />
-        </View>
-      </View>
-    </View>
   );
 }
 

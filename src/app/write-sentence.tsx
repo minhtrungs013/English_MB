@@ -9,6 +9,7 @@ import { speak } from '../lib/speech';
 import { errMsg, useStore, useTheme } from '../state/store';
 import { UsageToggle } from '../components/usage';
 import { MicButton } from '../components/mic';
+import { AiChecking } from '../components/ai-checking';
 import { capFirst } from '../lib/practice';
 
 /** Words per round. */
@@ -142,10 +143,12 @@ export default function WriteSentence() {
                     <T size={14} weight="semibold" tone="danger" style={{ flex: 1 }}>{err}</T>
                   </View>
                 ) : null}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Button title="Skip" variant="secondary" onPress={next} disabled={busy} />
-                  <Button title={busy ? 'Checking…' : 'Check my sentence'} icon="sparkle" loading={busy} onPress={check} disabled={!text.trim() || left === 0} style={{ flex: 1 }} />
-                </View>
+                {busy ? <AiChecking title="AI is checking your sentence" sub="Your use of the word, grammar and how natural it sounds" /> : (
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Button title="Skip" variant="secondary" onPress={next} />
+                    <Button title="Check my sentence" icon="sparkle" onPress={check} disabled={!text.trim() || left === 0} style={{ flex: 1 }} />
+                  </View>
+                )}
               </Card>
             ) : (
               <Card style={{ gap: 12 }}>
