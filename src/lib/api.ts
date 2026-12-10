@@ -484,9 +484,9 @@ export interface WordUsage {
   source: 'ai' | 'admin'; status: 'unreviewed' | 'approved' | 'stale'; reports: number; updatedAt: number;
 }
 /** usage: null when the word has none yet · stale: there is one for an older meaning · writing: AI is on it right now. */
-export interface UsageResult { usage: WordUsage | null; stale?: boolean; ai?: boolean; writing?: boolean; quota: Quota }
+export interface UsageResult { usage: WordUsage | null; stale?: boolean; ai?: boolean; writing?: boolean; quota: Quota | null }
 /** Practice modes whose answers are counted per word. */
-export type PracticeWordMode = 'mc' | 'trans' | 'listen' | 'wordform' | 'fill' | 'tense' | 'dictation';
+export type PracticeWordMode = 'mc' | 'trans' | 'listen' | 'wordform' | 'fill' | 'tense' | 'dictation' | 'translate';
 /**
  * What practice knows about my words. records: every word × mode I practised (errors = mistakes still to fix) ·
  * weak: words with mistakes to fix, most first, and the modes they're weak in · byMode: weak words per mode ·
@@ -523,6 +523,19 @@ export interface SentenceResult {
   corrected: string; better: string; betterVi: string; feedbackVi: string;
   lesson: { id: string; name: string; vi: string } | null;
   quota: { used: number; limit: number };
+}
+
+/** Practice → Translate. */
+export type TranslateTopic = 'it' | 'interview' | 'customer' | 'leader' | 'toeic' | 'other' | 'mine';
+export type TranslateLevel = 'all' | 'easy' | 'mid' | 'hard';
+/** A Vietnamese sentence to write in English (the answer comes with the check). */
+export interface TranslateCard { id: string; vi: string; words: { word: string; vi: string }[]; topic: string; level: string; tense: string; tenseLabel: string }
+/** how: match (same as a known answer, free) · ai (graded by AI) · self (no AI: compare with the answer and mark it). */
+export interface TranslateResult {
+  how: 'match' | 'ai' | 'self'; ok: boolean | null; score: number | null;
+  en: string; accept: string[];
+  mistakes: { type: string; wrong: string; fix: string; explainVi: string }[]; corrected: string; feedbackVi: string;
+  note: string; hints: number; quota: { used: number; limit: number };
 }
 
 /* ---------- phrases ---------- */
@@ -617,6 +630,15 @@ export const api = {
   sentenceQuota: () => req<{ used: number; limit: number }>('GET', '/practice/sentence-check'),
   /** Word ids for a round of Write a sentence, picked from what I wrote before; `exclude`: the last round's. */
   sentenceRound: (n: number, exclude: string[]) => req<{ ids: string[] }>('GET', '/practice/sentence-round?n=' + n + '&exclude=' + encodeURIComponent(exclude.join(','))),
+  /** A round of sentences to translate (fresh: AI writes new ones for the topic first; either can take a few seconds). */
+  translateRound: (topic: TranslateTopic, level: TranslateLevel, n = 10, fresh = false) =>
+    req<{ items: TranslateCard[]; more: boolean }>('GET', '/practice/translate?topic=' + topic + '&level=' + level + '&n=' + n + (fresh ? '&fresh=1' : '')),
+  translateStatus: () => req<{ quota: { used: number; limit: number }; ai: boolean }>('GET', '/practice/translate/status'),
+  translateCheck: (id: string, answer: string, hints = 0) => req<TranslateResult>('POST', '/practice/translate/check', { id, answer, hints }),
+  translateReveal: (id: string) => req<{ en: string; accept: string[] }>('POST', '/practice/translate/reveal', { id }),
+  translateSelf: (id: string, ok: boolean) => req<void>('POST', '/practice/translate/self', { id, ok }),
+  translateHint: (id: string, step: 1 | 2) => req<{ step: number; text: string }>('POST', '/practice/translate/hint', { id, step }),
+  translateReport: (id: string, note: string) => req<{ hidden: boolean }>('POST', '/practice/translate/report', { id, note }),
   mistakes: (type = '') => req<MistakeNotebook>('GET', '/practice/mistakes' + (type ? '?type=' + encodeURIComponent(type) : '')),
   mistakeDrill: (type = '') => req<{ items: MistakeDrill[] }>('GET', '/practice/mistakes/drill?n=10' + (type ? '&type=' + encodeURIComponent(type) : '')),
   deleteWord: (id: string) => req<void>('DELETE', '/words/' + id),

@@ -89,7 +89,8 @@ async function loadQuestions(mode: Mode | 'weak', ws: Word[], n: number): Promis
     }
     for (const { w, mode: m } of plan) {
       if (m === 'fill' || m === 'tense') continue;
-      const asked: Mode = m === 'dictation' ? 'listen' : m;
+      // Dictation is asked by listening, sentence translation by the word's translation.
+      const asked: Mode = m === 'dictation' ? 'listen' : m === 'translate' ? 'trans' : m;
       const q = localQuestion(asked, w, ws);
       out.push(q ? { ...q, mode: asked, rec: m } : { id: w.id, answer: w.word, mode: 'listen', rec: m });
     }

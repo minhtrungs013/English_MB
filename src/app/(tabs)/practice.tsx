@@ -30,6 +30,7 @@ const GROUPS: { title: string; rows: [string, string, string, IconName, Tone][] 
       ['phrases', 'Phrases', 'Use phrases with your words and new ones.', 'chat', 'blue'],
       ['roleplay', 'Role-play with AI', 'A short chat at work using your phrases.', 'users', 'indigo'],
       ['write', 'Write a sentence', 'Your own sentence, scored by AI.', 'sparkle', 'green'],
+      ['translate', 'Translate', 'Vietnamese sentence → write it in English.', 'globe', 'blue'],
       ['mistakes', 'My mistakes', 'What you get wrong in your sentences.', 'alert', 'red']
     ]
   }
@@ -109,6 +110,8 @@ export default function Practice() {
     // Phrases work without saved words (new words are put into them too).
     if (mode === 'phrases') { router.push('/phrases'); return; }
     if (mode === 'roleplay') { router.push('/roleplay'); return; }
+    // Translate has topics of its own (and "my words" when there are some).
+    if (mode === 'translate') { router.push('/translate'); return; }
     if (!data.words.length) { actions.showToast('Save some words first to practice.', 'bad'); return; }
     if (mode === 'write') router.push('/write-sentence');
     else if (mode === 'flash') router.push({ pathname: '/review', params: { mode: 'flash' } });
