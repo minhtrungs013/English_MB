@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 import { Icon, T } from './ui';
 import { useTheme } from '../state/store';
 
-/** "AI is checking…": a bouncing sparkle with its shadow and running dots (still when Reduce Motion is on). */
+/** "AI is checking…": a sparkle hopping inside its tile and running dots (still when Reduce Motion is on). */
 export function AiChecking({ title, sub = 'Meaning, grammar and how natural it sounds' }: { title: string; sub?: string }) {
   const t = useTheme();
   /** One bounce: 0 on the ground → 1 at the top → 0 again. */
@@ -27,24 +27,18 @@ export function AiChecking({ title, sub = 'Meaning, grammar and how natural it s
     }).catch(() => setStill(true));
     return () => { on = false; loop?.stop(); if (timer) clearInterval(timer); };
   }, [hop]);
-  const y = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -14] });
-  // Squashed on the ground, a little stretched in the air.
-  const sx = hop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [1.08, 1, 0.96] });
-  const sy = hop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.9, 1, 1.04] });
-  const tilt = hop.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '-12deg', '12deg'] });
-  const shadow = hop.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] });
-  const shadowOp = hop.interpolate({ inputRange: [0, 1], outputRange: [0.28, 0.1] });
+  // Only the sparkle hops (the tile stays put): squashed at the bottom, a little stretched and tilted at the top.
+  const y = hop.interpolate({ inputRange: [0, 1], outputRange: [5, -6] });
+  const sx = hop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [1.15, 1, 0.92] });
+  const sy = hop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.85, 1, 1.08] });
+  const tilt = hop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-10deg'] });
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={title} accessibilityLiveRegion="polite"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.bar, backgroundColor: t.primarySoft }}>
-      <View style={{ width: 44, height: 62, alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Animated.View style={{
-          width: 44, height: 44, borderRadius: 14, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 6,
-          transform: still ? [] : [{ translateY: y }, { scaleX: sx }, { scaleY: sy }]
-        }}>
-          <Animated.View style={{ transform: [{ rotate: still ? '0deg' : tilt }] }}><Icon name="sparkle" size={22} color="#fff" /></Animated.View>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <Animated.View style={{ transform: still ? [] : [{ translateY: y }, { scaleX: sx }, { scaleY: sy }, { rotate: tilt }] }}>
+          <Icon name="sparkle" size={22} color="#fff" />
         </Animated.View>
-        <Animated.View style={{ position: 'absolute', bottom: 0, width: 30, height: 6, borderRadius: 3, backgroundColor: t.primary, opacity: still ? 0.2 : shadowOp, transform: [{ scaleX: still ? 1 : shadow }] }} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <T size={15} weight="extrabold" style={{ color: t.primaryInk }}>{title}{still ? '…' : '.'.repeat(dots)}</T>
