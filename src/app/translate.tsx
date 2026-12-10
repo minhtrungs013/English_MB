@@ -7,10 +7,9 @@ import { api, type TranslateCard, type TranslateLevel, type TranslateResult, typ
 import { speak } from '../lib/speech';
 import { errMsg, useStore, useTheme } from '../state/store';
 import { MicButton } from '../components/mic';
+import { capFirst } from '../lib/practice';
+import { TRANSLATE_TOPIC_GROUPS } from '../lib/translate';
 
-const TOPICS: [TranslateTopic, string][] = [
-  ['it', 'IT'], ['toeic', 'TOEIC'], ['interview', 'Interview'], ['customer', 'Customers'], ['leader', 'Leadership'], ['other', 'Daily work']
-];
 const LEVELS: [TranslateLevel, string][] = [['easy', 'A1–A2'], ['mid', 'B1'], ['hard', 'B2+']];
 /** Words (and sentences) in a round. */
 const ROUND = 10;
@@ -42,7 +41,8 @@ export default function Translate() {
   const [round, setRound] = useState<TranslateCard[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [i, setI] = useState(0);
-  const [text, setText] = useState('');
+  const [text, setTextRaw] = useState('');
+  const setText = (v: string) => setTextRaw(capFirst(v));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState<TranslateResult | null>(null);
@@ -67,6 +67,7 @@ export default function Translate() {
     // Weak words first, then A–Z.
     return [...all].sort((x, y) => Number(weak.has(y.id)) - Number(weak.has(x.id)) || x.word.localeCompare(y.word));
   }, [data.words, find, weak]);
+  const weakCount = data.words.filter((w) => weak.has(w.id)).length;
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= ROUND ? c : [...c, id]));
 
   const start = () => {
@@ -131,9 +132,14 @@ export default function Translate() {
       <Card style={{ gap: 14 }}>
         <View style={{ gap: 8 }}>
           <T size={14} weight="bold">Topic</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {TOPICS.map(([id, label]) => <Chip key={id} label={label} on={pick.topic === id} onPress={() => setPick({ ...pick, topic: id })} />)}
-          </View>
+          {TRANSLATE_TOPIC_GROUPS.map((g) => (
+            <View key={g.title} style={{ gap: 5 }}>
+              <T size={11.5} weight="bold" tone="muted" style={{ letterSpacing: 0.5 }}>{g.title.toUpperCase()}</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {g.topics.map(([id, label]) => <Chip key={id} label={label} on={pick.topic === id} onPress={() => setPick({ ...pick, topic: id })} />)}
+              </View>
+            </View>
+          ))}
         </View>
         <View style={{ gap: 8 }}>
           <T size={14} weight="bold">Level</T>
@@ -142,12 +148,13 @@ export default function Translate() {
           </View>
         </View>
         <View style={{ gap: 8 }}>
-          <T size={14} weight="bold">Words from My Vocabulary</T>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <Chip label="Pick for me" on={how === 'random'} onPress={() => setHow('random')} />
-            <Chip label={'I’ll choose' + (chosen.length ? ' (' + chosen.length + ')' : '')} on={how === 'choose'} onPress={() => setHow('choose')} />
-          </View>
-          <T size={13} tone="muted">{how === 'random' ? 'Up to ' + ROUND + ' of your words: about 6 you still get wrong (Words to fix) and 4 you haven’t practised for a while.' : 'Choose up to ' + ROUND + ' words or phrases. Each gets one sentence.'}</T>
+          <T size={14} weight="bold">Words to practise</T>
+          <Option on={how === 'random'} icon="sparkle" tone="amber" title="Pick for me" onPress={() => setHow('random')}
+            text={'Up to ' + ROUND + ' of your words: about 6 you still get wrong, the rest ones you haven’t practised lately.'}
+            meta={(weakCount ? weakCount + ' word' + (weakCount === 1 ? '' : 's') + ' to fix' : 'No words to fix — nice!') + ' · ' + data.words.length + ' saved'} />
+          <Option on={how === 'choose'} icon="listcheck" tone="blue" title="Choose my words" onPress={() => setHow('choose')}
+            text={'Pick up to ' + ROUND + ' words or phrases from My Vocabulary. Each gets one sentence.'}
+            meta={chosen.length ? chosen.length + ' of ' + ROUND + ' chosen' : 'None chosen yet'} />
         </View>
         {how === 'choose' ? (
           <View style={{ gap: 8 }}>
@@ -321,6 +328,30 @@ export default function Translate() {
         {body}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/** One of the two ways to pick the words: a card that shows it's selected. */
+function Option({ on, icon, tone, title, text, meta, onPress }: {
+  on: boolean; icon: 'sparkle' | 'listcheck'; tone: 'amber' | 'blue'; title: string; text: string; meta: string; onPress: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={title + '. ' + text + ' ' + meta}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5,
+        borderColor: on ? t.primary : t.border, backgroundColor: on ? t.primarySoft : pressed ? t.surface2 : t.surface
+      })}>
+      <IconTile name={icon} tone={tone} size={40} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <T size={15.5} weight="extrabold">{title}</T>
+        <T size={13} tone="muted">{text}</T>
+        <T size={12.5} weight="bold" style={{ color: t.primaryInk, marginTop: 2 }}>{meta}</T>
+      </View>
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: on ? t.primary : t.border, backgroundColor: on ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {on ? <Icon name="check" size={14} color="#fff" /> : null}
+      </View>
+    </Pressable>
   );
 }
 

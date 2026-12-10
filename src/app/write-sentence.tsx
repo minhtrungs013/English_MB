@@ -9,6 +9,7 @@ import { speak } from '../lib/speech';
 import { errMsg, useStore, useTheme } from '../state/store';
 import { UsageToggle } from '../components/usage';
 import { MicButton } from '../components/mic';
+import { capFirst } from '../lib/practice';
 
 /** Words per round. */
 const ROUND = 10;
@@ -35,7 +36,8 @@ export default function WriteSentence() {
   const insets = useSafeAreaInsets();
   const [round, setRound] = useState<Word[] | null>(null);
   const [i, setI] = useState(0);
-  const [text, setText] = useState('');
+  const [text, setTextRaw] = useState('');
+  const setText = (v: string) => setTextRaw(capFirst(v));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState<SentenceResult | null>(null);
