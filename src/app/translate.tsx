@@ -1,19 +1,21 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Badge, BackBar, Button, Card, Chip, EmptyState, Icon, IconButton, IconTile, T } from '../components/ui';
+import { Badge, BackBar, Button, Card, Chip, EmptyState, Icon, IconButton, IconTile, Input, T } from '../components/ui';
 import { api, type TranslateCard, type TranslateLevel, type TranslateResult, type TranslateTopic } from '../lib/api';
 import { speak } from '../lib/speech';
 import { errMsg, useStore, useTheme } from '../state/store';
 import { MicButton } from '../components/mic';
 
 const TOPICS: [TranslateTopic, string][] = [
-  ['it', 'IT'], ['toeic', 'TOEIC'], ['interview', 'Interview'], ['customer', 'Customers'], ['leader', 'Leadership'], ['other', 'Daily work'], ['mine', 'My words']
+  ['it', 'IT'], ['toeic', 'TOEIC'], ['interview', 'Interview'], ['customer', 'Customers'], ['leader', 'Leadership'], ['other', 'Daily work']
 ];
-const LEVELS: [TranslateLevel, string][] = [['all', 'All levels'], ['easy', 'A1–A2'], ['mid', 'B1'], ['hard', 'B2+']];
+const LEVELS: [TranslateLevel, string][] = [['easy', 'A1–A2'], ['mid', 'B1'], ['hard', 'B2+']];
+/** Words (and sentences) in a round. */
+const ROUND = 10;
 /** The topic and level picked last (while the app is open). */
-let lastPick: { topic: TranslateTopic; level: TranslateLevel } = { topic: 'it', level: 'all' };
+let lastPick: { topic: TranslateTopic; level: TranslateLevel } = { topic: 'it', level: 'mid' };
 
 const MISTAKE_LABEL: Record<string, string> = {
   tense: 'Tense', agreement: 'Subject–verb', article: 'Article', preposition: 'Preposition', 'word-form': 'Word form',
@@ -25,12 +27,18 @@ type Mark = boolean | null;
 
 /** Practice → Translate: a Vietnamese sentence; write it in English and it's checked. */
 export default function Translate() {
-  const { actions } = useStore();
+  const { data, actions } = useStore();
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [pick, setPick] = useState(lastPick);
   const [started, setStarted] = useState(false);
-  const [writing, setWriting] = useState(false);
+  /** random: the app picks my words (weak ones first) · choose: I pick them. */
+  const [how, setHow] = useState<'random' | 'choose'>('random');
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [find, setFind] = useState('');
+  const [weak, setWeak] = useState<Set<string>>(new Set());
+  /** Words that got no sentence this round (AI unavailable). */
+  const [missing, setMissing] = useState<string[]>([]);
   const [round, setRound] = useState<TranslateCard[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [i, setI] = useState(0);
@@ -52,12 +60,19 @@ export default function Translate() {
   const left = quota ? Math.max(0, quota.limit - quota.used) : null;
 
   useEffect(() => { api.translateStatus().then((s) => setQuota(s.quota)).catch(() => setQuota(null)); }, []);
+  useEffect(() => { api.practiceStats().then((st) => setWeak(new Set(st.weak.map((x) => x.wordId)))).catch(() => undefined); }, []);
+  const list = useMemo(() => {
+    const q = find.trim().toLowerCase();
+    const all = q ? data.words.filter((w) => w.word.toLowerCase().includes(q) || (w.vi ?? '').toLowerCase().includes(q)) : data.words;
+    // Weak words first, then A–Z.
+    return [...all].sort((x, y) => Number(weak.has(y.id)) - Number(weak.has(x.id)) || x.word.localeCompare(y.word));
+  }, [data.words, find, weak]);
+  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= ROUND ? c : [...c, id]));
 
-  /** fresh: AI writes new sentences for the topic first. */
-  const start = (fresh = false) => {
+  const start = () => {
     lastPick = pick;
-    setStarted(true); setWriting(fresh); setRound(null); setLoadErr(''); setI(0); setMarks([]); reset();
-    api.translateRound(pick.topic, pick.level, 10, fresh).then((r) => setRound(r.items))
+    setStarted(true); setRound(null); setLoadErr(''); setMissing([]); setI(0); setMarks([]); reset();
+    api.translateRound(pick.topic, pick.level, how === 'choose' ? chosen : []).then((r) => { setRound(r.items); setMissing(r.missing); })
       .catch((e) => { setLoadErr(errMsg(e)); setRound([]); });
   };
   const reset = () => { setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false); };
@@ -109,7 +124,9 @@ export default function Translate() {
   const right = marks.filter((m) => m === true).length, answered = marks.filter((m) => m !== null).length;
 
   let body;
-  if (!started) {
+  if (!data.words.length) {
+    body = <EmptyState icon="book" title="No words yet" text="Translate goes over the words in My Vocabulary. Save some words first, then come back." />;
+  } else if (!started) {
     body = (
       <Card style={{ gap: 14 }}>
         <View style={{ gap: 8 }}>
@@ -124,19 +141,53 @@ export default function Translate() {
             {LEVELS.map(([id, label]) => <Chip key={id} label={label} soft on={pick.level === id} onPress={() => setPick({ ...pick, level: id })} />)}
           </View>
         </View>
+        <View style={{ gap: 8 }}>
+          <T size={14} weight="bold">Words from My Vocabulary</T>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Chip label="Pick for me" on={how === 'random'} onPress={() => setHow('random')} />
+            <Chip label={'I’ll choose' + (chosen.length ? ' (' + chosen.length + ')' : '')} on={how === 'choose'} onPress={() => setHow('choose')} />
+          </View>
+          <T size={13} tone="muted">{how === 'random' ? 'Up to ' + ROUND + ' of your words: about 6 you still get wrong (Words to fix) and 4 you haven’t practised for a while.' : 'Choose up to ' + ROUND + ' words or phrases. Each gets one sentence.'}</T>
+        </View>
+        {how === 'choose' ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}><Input value={find} onChangeText={setFind} placeholder="Search your words" leftIcon="search" clearable accessibilityLabel="Search your words" /></View>
+              <T size={13} tone={chosen.length >= ROUND ? 'danger' : 'muted'}>{chosen.length}/{ROUND}</T>
+            </View>
+            <View style={{ borderWidth: 1, borderColor: t.border, borderRadius: 12, overflow: 'hidden' }}>
+              {list.slice(0, 200).map((w, k) => {
+                const on = chosen.includes(w.id);
+                const off = !on && chosen.length >= ROUND;
+                return (
+                  <Pressable key={w.id} onPress={() => toggle(w.id)} disabled={off} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: off }}
+                    accessibilityLabel={w.word + (w.vi ? ', ' + w.vi : '') + (weak.has(w.id) ? ', to fix' : '')}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: t.border, backgroundColor: on ? t.primarySoft : 'transparent', opacity: off ? 0.5 : 1 }}>
+                    <Icon name={on ? 'checkc' : 'plus'} size={18} color={on ? t.primary : t.faint} />
+                    <View style={{ flex: 1 }}>
+                      <T size={15} weight="bold">{w.word}</T>
+                      {w.vi ? <T size={13} tone="muted" numberOfLines={1}>{w.vi}</T> : null}
+                    </View>
+                    {weak.has(w.id) ? <Badge label="to fix" bg={t.warningSoft} fg={t.warning} /> : null}
+                  </Pressable>
+                );
+              })}
+              {!list.length ? <T size={14} tone="muted" style={{ padding: 12 }}>No words match.</T> : null}
+            </View>
+          </View>
+        ) : null}
         {left !== null ? <T size={13} tone="muted">{left} AI check{left === 1 ? '' : 's'} left today · a known answer is checked for free</T> : null}
-        <Button title="Start 10 sentences" icon="right" onPress={() => start()} block />
-        <Button title="New sentences by AI" icon="sparkle" variant="secondary" onPress={() => start(true)} block />
+        <Button title={how === 'choose' ? 'Start with ' + chosen.length + ' word' + (chosen.length === 1 ? '' : 's') : 'Start'} icon="right" onPress={start} disabled={how === 'choose' && !chosen.length} block />
       </Card>
     );
   } else if (!round) {
-    body = <Card style={{ alignItems: 'center', paddingVertical: 40, gap: 6 }}><T tone="muted" center>{writing ? 'AI is writing new sentences for this topic…' : 'Getting sentences ready…'}</T><T size={13} tone="muted" center>This can take a few seconds.</T></Card>;
+    body = <Card style={{ alignItems: 'center', paddingVertical: 40, gap: 6 }}><T tone="muted" center>Getting your sentences ready…</T><T size={13} tone="muted" center>When AI writes new ones this takes a few seconds.</T></Card>;
   } else if (!round.length) {
     body = (
-      <EmptyState icon="alert" title={loadErr ? 'Couldn’t load sentences' : 'No sentences here yet'} text={loadErr || (pick.topic === 'mine' ? 'Save some words first, or pick another topic.' : 'Try another topic or level, or come back later.')}>
+      <EmptyState icon="alert" title={loadErr ? 'Couldn’t load sentences' : 'No sentences right now'} text={loadErr || 'AI couldn’t write sentences for these words right now. Try again in a moment.'}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="Change topic" variant="secondary" onPress={() => setStarted(false)} />
-          <Button title="Try again" icon="refresh" onPress={() => start()} />
+          <Button title="Change" variant="secondary" onPress={() => setStarted(false)} />
+          <Button title="Try again" icon="refresh" onPress={start} />
         </View>
       </EmptyState>
     );
@@ -147,10 +198,9 @@ export default function Translate() {
         <T size={22} weight="extrabold">Round finished</T>
         <T tone="muted" center>{answered ? right + ' of ' + answered + ' right' : 'You skipped every sentence this time.'}</T>
         <View style={{ gap: 8, alignSelf: 'stretch', marginTop: 8 }}>
-          <Button title="New round" onPress={() => start()} block />
-          <Button title="New sentences by AI" icon="sparkle" variant="secondary" onPress={() => start(true)} block />
+          <Button title={how === 'choose' ? 'Again with these words' : 'New round'} onPress={start} block />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button title="Change topic" variant="secondary" onPress={() => setStarted(false)} style={{ flex: 1 }} />
+            <Button title="Change words" variant="secondary" onPress={() => setStarted(false)} style={{ flex: 1 }} />
             <Button title="My mistakes" variant="secondary" onPress={() => router.replace('/mistakes')} style={{ flex: 1 }} />
           </View>
         </View>
@@ -164,6 +214,7 @@ export default function Translate() {
           {reported ? <T size={12} tone="muted">Reported</T>
             : report === null ? <Button title="Wrong sentence?" icon="alert" variant="ghost" size="sm" onPress={() => setReport('')} /> : null}
         </View>
+        {i === 0 && missing.length ? <T size={12} tone="muted">No sentence right now for: {missing.join(', ')}.</T> : null}
         <Card style={{ gap: 10 }}>
           <T size={20} weight="bold" style={{ lineHeight: 29 }}>{c.vi}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -266,7 +317,7 @@ export default function Translate() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior="padding">
       <BackBar title="Translate" right={left !== null && started ? <T size={13} tone={left === 0 ? 'danger' : 'muted'} style={{ paddingRight: 12 }}>{left} AI left</T> : undefined} />
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 14 }} keyboardShouldPersistTaps="handled">
-        {!started ? <T tone="muted">Read the Vietnamese sentence and write it in English. A known answer is checked at once; otherwise AI checks it.</T> : null}
+        {!started && data.words.length ? <T tone="muted">Go over your words: read a Vietnamese sentence that uses one of them and write it in English.</T> : null}
         {body}
       </ScrollView>
     </KeyboardAvoidingView>

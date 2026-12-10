@@ -526,8 +526,8 @@ export interface SentenceResult {
 }
 
 /** Practice → Translate. */
-export type TranslateTopic = 'it' | 'interview' | 'customer' | 'leader' | 'toeic' | 'other' | 'mine';
-export type TranslateLevel = 'all' | 'easy' | 'mid' | 'hard';
+export type TranslateTopic = 'it' | 'interview' | 'customer' | 'leader' | 'toeic' | 'other';
+export type TranslateLevel = 'easy' | 'mid' | 'hard';
 /** A Vietnamese sentence to write in English (the answer comes with the check). */
 export interface TranslateCard { id: string; vi: string; words: { word: string; vi: string }[]; topic: string; level: string; tense: string; tenseLabel: string }
 /** how: match (same as a known answer, free) · ai (graded by AI) · self (no AI: compare with the answer and mark it). */
@@ -630,9 +630,12 @@ export const api = {
   sentenceQuota: () => req<{ used: number; limit: number }>('GET', '/practice/sentence-check'),
   /** Word ids for a round of Write a sentence, picked from what I wrote before; `exclude`: the last round's. */
   sentenceRound: (n: number, exclude: string[]) => req<{ ids: string[] }>('GET', '/practice/sentence-round?n=' + n + '&exclude=' + encodeURIComponent(exclude.join(','))),
-  /** A round of sentences to translate (fresh: AI writes new ones for the topic first; either can take a few seconds). */
-  translateRound: (topic: TranslateTopic, level: TranslateLevel, n = 10, fresh = false) =>
-    req<{ items: TranslateCard[]; more: boolean }>('GET', '/practice/translate?topic=' + topic + '&level=' + level + '&n=' + n + (fresh ? '&fresh=1' : '')),
+  /**
+   * A round: one sentence for each of my words (these ids, up to 10; none: picked for me, weak ones first) in the topic
+   * and level. Takes a few seconds when AI writes new sentences. missing: words that got none (AI unavailable).
+   */
+  translateRound: (topic: TranslateTopic, level: TranslateLevel, words: string[] = []) =>
+    req<{ items: TranslateCard[]; missing: string[] }>('GET', '/practice/translate?topic=' + topic + '&level=' + level + (words.length ? '&words=' + words.join(',') : '')),
   translateStatus: () => req<{ quota: { used: number; limit: number }; ai: boolean }>('GET', '/practice/translate/status'),
   translateCheck: (id: string, answer: string, hints = 0) => req<TranslateResult>('POST', '/practice/translate/check', { id, answer, hints }),
   translateReveal: (id: string) => req<{ en: string; accept: string[] }>('POST', '/practice/translate/reveal', { id }),
