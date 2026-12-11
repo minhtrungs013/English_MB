@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Text, View } from 'react-native';
 import { Icon, T } from './ui';
 import { useTheme } from '../state/store';
 
-/** "AI is checking…": a sparkle hopping inside its tile and running dots (still when Reduce Motion is on). */
+/**
+ * "AI is checking…": a breathing sparkle with two twinkling stars and a light sweeping across its tile, and running
+ * dots (still when Reduce Motion is on).
+ */
 export function AiChecking({ title, sub = 'Meaning, grammar and how natural it sounds' }: { title: string; sub?: string }) {
   const t = useTheme();
-  /** One bounce: 0 on the ground → 1 at the top → 0 again. */
-  const hop = useRef(new Animated.Value(0)).current;
+  /** 0 → 1 over one 2.4 s cycle; everything is drawn from it. */
+  const p = useRef(new Animated.Value(0)).current;
   const [dots, setDots] = useState(1);
   const [still, setStill] = useState(false);
   useEffect(() => {
@@ -17,28 +20,33 @@ export function AiChecking({ title, sub = 'Meaning, grammar and how natural it s
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (!on) return;
       if (reduce) { setStill(true); return; }
-      loop = Animated.loop(Animated.sequence([
-        Animated.timing(hop, { toValue: 1, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(hop, { toValue: 0, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.delay(140)
-      ]));
+      loop = Animated.loop(Animated.timing(p, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }));
       loop.start();
       timer = setInterval(() => setDots((d) => (d % 3) + 1), 400);
     }).catch(() => setStill(true));
     return () => { on = false; loop?.stop(); if (timer) clearInterval(timer); };
-  }, [hop]);
-  // Only the sparkle hops (the tile stays put): squashed at the bottom, a little stretched and tilted at the top.
-  const y = hop.interpolate({ inputRange: [0, 1], outputRange: [5, -6] });
-  const sx = hop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [1.15, 1, 0.92] });
-  const sy = hop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.85, 1, 1.08] });
-  const tilt = hop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-10deg'] });
+  }, [p]);
+  // The sparkle breathes and tilts a little; the stars twinkle in turn; the light sweeps across in the first half.
+  const scale = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.9, 1.08, 0.9] });
+  const tilt = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-6deg', '6deg', '-6deg'] });
+  const twinkle = (from: number) => ({
+    opacity: p.interpolate({ inputRange: [from, from + 0.15, from + 0.28, 1], outputRange: [0, 1, 0, 0], extrapolate: 'clamp' }),
+    transform: [{ scale: p.interpolate({ inputRange: [from, from + 0.15, from + 0.28, 1], outputRange: [0.2, 1, 0.2, 0.2], extrapolate: 'clamp' }) }]
+  });
+  const sheen = p.interpolate({ inputRange: [0, 0.55, 1], outputRange: [-50, 50, 50] });
+  const star = (size: number) => <Text style={{ color: '#fff', fontSize: size, lineHeight: size + 2 }}>✦</Text>;
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={title} accessibilityLiveRegion="polite"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.bar, backgroundColor: t.primarySoft }}>
       <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        <Animated.View style={{ transform: still ? [] : [{ translateY: y }, { scaleX: sx }, { scaleY: sy }, { rotate: tilt }] }}>
+        {still ? null : (
+          <Animated.View style={{ position: 'absolute', top: -20, bottom: -20, width: 14, backgroundColor: 'rgba(255,255,255,0.28)', transform: [{ translateX: sheen }, { rotate: '20deg' }] }} />
+        )}
+        <Animated.View style={{ transform: still ? [] : [{ scale }, { rotate: tilt }] }}>
           <Icon name="sparkle" size={22} color="#fff" />
         </Animated.View>
+        <Animated.View style={[{ position: 'absolute', top: 3, right: 5 }, still ? { opacity: 0.8 } : twinkle(0.1)]}>{star(9)}</Animated.View>
+        <Animated.View style={[{ position: 'absolute', bottom: 3, left: 6 }, still ? { opacity: 0.8 } : twinkle(0.6)]}>{star(7)}</Animated.View>
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <T size={15} weight="extrabold" style={{ color: t.primaryInk }}>{title}{still ? '…' : '.'.repeat(dots)}</T>
