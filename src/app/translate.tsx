@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, BackBar, Button, Card, Chip, EmptyState, Icon, IconButton, IconTile, Input, T } from '../components/ui';
 import { api, type TranslateCard, type TranslateLevel, type TranslateResult, type TranslateTopic } from '../lib/api';
@@ -57,6 +57,8 @@ export default function Translate() {
   /** The "wrong sentence" form: null closed, else the note. */
   const [report, setReport] = useState<string | null>(null);
   const [reported, setReported] = useState(false);
+  /** Getting another sentence for the word. */
+  const [swapping, setSwapping] = useState(false);
   const input = useRef<TextInput>(null);
   const scroll = useRef<ScrollView>(null);
   const c = round?.[i];
@@ -111,6 +113,29 @@ export default function Translate() {
     if (!c || busy || hints.length >= 2) return;
     try { const h = await api.translateHint(c.id, (hints.length + 1) as 1 | 2); setHints((x) => [...x, h.text]); } catch (e) { setErr(errMsg(e)); }
   };
+  /** Another sentence for this word (same topic and level) in place of this one: one I haven't done, or a new one by AI. */
+  const newSentence = async () => {
+    if (!c) return;
+    setSwapping(true);
+    try {
+      const r = await api.translateRound(pick.topic, pick.level, [c.wordId]);
+      const x = r.items[0];
+      if (!x) { actions.showToast('No new sentence for “' + (c.words[0]?.word ?? '') + '” right now — write this one again.', 'bad'); return; }
+      setRound((rs) => rs && rs.map((y, k) => (k === i ? x : y)));
+      // The new sentence takes this one's place in the round's score (the wrong answer is still kept for Words to fix).
+      setMarks((m) => m.slice(0, -1));
+      setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false);
+      scroll.current?.scrollTo({ y: 0, animated: true });
+    } catch (ex) {
+      actions.showToast(errMsg(ex), 'bad');
+    } finally { setSwapping(false); }
+  };
+  /** "Try again": write this sentence again, or another sentence for the word? */
+  const tryAgain = () => Alert.alert('Try again', 'Write this sentence again, or practise “' + (c?.words[0]?.word ?? '') + '” with a new sentence?', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Write it again', onPress: retry },
+    { text: 'New sentence', onPress: () => { void newSentence(); } }
+  ]);
   // Trying again replaces this sentence's mark.
   const retry = () => { setMarks((m) => m.slice(0, -1)); setRes(null); setErr(''); setTimeout(() => input.current?.focus(), 50); };
   const sendReport = async () => {
@@ -278,6 +303,8 @@ export default function Translate() {
               </>
             )}
           </Card>
+        ) : swapping ? (
+          <AiChecking title="Getting a new sentence" sub={'For “' + (c.words[0]?.word ?? '') + '” · AI may write one'} />
         ) : (
           <Card><Reveal pop={!!res && res.how !== 'self'}>
             {res && res.how !== 'self' && res.score !== null ? (
@@ -318,7 +345,7 @@ export default function Translate() {
               </View>
             ) : (
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                {res && !res.ok ? <Button title="Try again" icon="refresh" variant="secondary" onPress={retry} /> : null}
+                {res && !res.ok ? <Button title="Try again" icon="refresh" variant="secondary" onPress={tryAgain} /> : null}
                 <Button title={i + 1 < round.length ? 'Next sentence' : 'Finish'} icon="right" onPress={next} style={{ flex: 1 }} />
               </View>
             )}
