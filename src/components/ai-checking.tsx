@@ -9,8 +9,9 @@ import { useTheme } from '../state/store';
  */
 export function AiChecking({ title, sub = 'Meaning, grammar and how natural it sounds' }: { title: string; sub?: string }) {
   const t = useTheme();
-  /** 0 → 1 over one 2.4 s cycle; everything is drawn from it. */
+  /** 0 → 1 over one 2.4 s cycle (sparkle and stars); the light has its own slower loop. */
   const p = useRef(new Animated.Value(0)).current;
+  const light = useRef(new Animated.Value(0)).current;
   const [dots, setDots] = useState(1);
   const [still, setStill] = useState(false);
   useEffect(() => {
@@ -20,20 +21,27 @@ export function AiChecking({ title, sub = 'Meaning, grammar and how natural it s
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (!on) return;
       if (reduce) { setStill(true); return; }
-      loop = Animated.loop(Animated.timing(p, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }));
+      loop = Animated.parallel([
+        Animated.loop(Animated.timing(p, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true })),
+        Animated.loop(Animated.sequence([
+          Animated.timing(light, { toValue: 1, duration: 2500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+          Animated.delay(1100),
+          Animated.timing(light, { toValue: 0, duration: 0, useNativeDriver: true })
+        ]))
+      ]);
       loop.start();
       timer = setInterval(() => setDots((d) => (d % 3) + 1), 400);
     }).catch(() => setStill(true));
     return () => { on = false; loop?.stop(); if (timer) clearInterval(timer); };
-  }, [p]);
-  // The sparkle breathes and tilts a little; the stars twinkle in turn; the light sweeps across in the first half.
+  }, [p, light]);
+  // The sparkle breathes and tilts a little; the stars twinkle in turn; the light sweeps slowly across.
   const scale = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.9, 1.08, 0.9] });
   const tilt = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-6deg', '6deg', '-6deg'] });
   const twinkle = (from: number) => ({
     opacity: p.interpolate({ inputRange: [from, from + 0.15, from + 0.28, 1], outputRange: [0, 1, 0, 0], extrapolate: 'clamp' }),
     transform: [{ scale: p.interpolate({ inputRange: [from, from + 0.15, from + 0.28, 1], outputRange: [0.2, 1, 0.2, 0.2], extrapolate: 'clamp' }) }]
   });
-  const sheen = p.interpolate({ inputRange: [0, 0.55, 1], outputRange: [-50, 50, 50] });
+  const sheen = light.interpolate({ inputRange: [0, 1], outputRange: [-50, 50] });
   const star = (size: number) => <Text style={{ color: '#fff', fontSize: size, lineHeight: size + 2 }}>✦</Text>;
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={title} accessibilityLiveRegion="polite"

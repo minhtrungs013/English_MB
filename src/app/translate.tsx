@@ -8,6 +8,7 @@ import { speak } from '../lib/speech';
 import { errMsg, useStore, useTheme } from '../state/store';
 import { MicButton } from '../components/mic';
 import { AiChecking } from '../components/ai-checking';
+import { Reveal } from '../components/reveal';
 import { capFirst } from '../lib/practice';
 import { TRANSLATE_TOPIC_GROUPS } from '../lib/translate';
 
@@ -278,7 +279,7 @@ export default function Translate() {
             )}
           </Card>
         ) : (
-          <Card style={{ gap: 12 }}>
+          <Card><Reveal pop={!!res && res.how !== 'self'}>
             {res && res.how !== 'self' && res.score !== null ? (
               <View style={{ flexDirection: 'row', alignItems: 'baseline', alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, backgroundColor: tone(res.score).bg }}
                 accessibilityLabel={'Score ' + res.score + ' out of 10'}>
@@ -321,7 +322,7 @@ export default function Translate() {
                 <Button title={i + 1 < round.length ? 'Next sentence' : 'Finish'} icon="right" onPress={next} style={{ flex: 1 }} />
               </View>
             )}
-          </Card>
+          </Reveal></Card>
         )}
       </>
     );

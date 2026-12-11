@@ -10,6 +10,7 @@ import { errMsg, useStore, useTheme } from '../state/store';
 import { UsageToggle } from '../components/usage';
 import { MicButton } from '../components/mic';
 import { AiChecking } from '../components/ai-checking';
+import { Reveal } from '../components/reveal';
 import { capFirst } from '../lib/practice';
 
 /** Words per round. */
@@ -151,7 +152,7 @@ export default function WriteSentence() {
                 )}
               </Card>
             ) : (
-              <Card style={{ gap: 12 }}>
+              <Card><Reveal>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, backgroundColor: tone(res.score).bg }}
                   accessibilityLabel={'Score ' + res.score + ' out of 10'}>
                   <T size={34} weight="extrabold" style={{ color: tone(res.score).fg }}>{res.score}</T>
@@ -187,7 +188,7 @@ export default function WriteSentence() {
                   <Button title="Write again" icon="refresh" variant="secondary" onPress={retry} disabled={left === 0} />
                   <Button title={i + 1 < round.length ? 'Next word' : 'Finish'} icon="right" onPress={next} style={{ flex: 1 }} />
                 </View>
-              </Card>
+              </Reveal></Card>
             )}
           </>
         )}
